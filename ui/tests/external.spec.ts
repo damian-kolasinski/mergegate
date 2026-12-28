@@ -3,6 +3,7 @@
 // operator votes them up; the operator agrees with or overrides the agent's
 // rejection of one.
 
+import type { ItemDiff } from "../api/ItemDiff";
 import { expect, test } from "./hub";
 
 // Short, so what's voted up goes while a test waits; nothing goes while a
@@ -252,6 +253,48 @@ test("a bot's comment a later revision outdated stops waiting for a vote", async
   await expect(
     lapsed.getByRole("button", { name: "Send to agent" }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a comment that lands while the diff loads still shows", async ({
+  page,
+  github,
+}) => {
+  const app = github.hub.githubProject("app", github.github);
+  app.submit("login", "Add login", { "src/login.rs": "fn login() {}\n" });
+  // The page's first answer is from before the comment, and reaches it only
+  // after an answer that has it.
+  let release = () => {};
+  const newer = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let first = true;
+  await page.route(
+    (url) => url.pathname === "/api/items/app%231",
+    async (route) => {
+      const holds = first;
+      first = false;
+      const response = await route.fetch();
+      if (holds) {
+        await github.github.comment(1, {
+          login: "codex[bot]",
+          body: "Hash the password.",
+          path: "src/login.rs",
+          line: 1,
+        });
+        await newer;
+      }
+      const body = (await response.json()) as ItemDiff;
+      await route.fulfill({ response, json: body });
+      if (body.comments.length > 0) release();
+    },
+  );
+  await page.goto(`${github.hub.url}#/items/app%231`);
+
+  await expect(
+    page
+      .getByRole("region", { name: "app#1" })
+      .getByRole("article", { name: "Comment c_1" }),
+  ).toContainText("Hash the password.");
 });
 
 test("a comment from GitHub renders its Markdown, and nothing that runs", async ({
