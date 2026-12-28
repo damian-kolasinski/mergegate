@@ -1,4 +1,4 @@
-import { onCleanup, onMount, Show } from "solid-js";
+import { createMemo, onCleanup, onMount, Show } from "solid-js";
 import type { Attachment } from "../../api/Attachment";
 import { Button, Download, Meta } from "../../design-system";
 import styles from "./demo.module.css";
@@ -15,7 +15,16 @@ export function Viewer(props: {
   onStep: (index: number) => void;
   onClose: () => void;
 }) {
-  const current = () => props.attachments[props.index];
+  // A refresh returns new objects even for the same recording. Preserve a
+  // working player, but let a failed load retry when the hub reconnects.
+  let player: HTMLVideoElement | undefined;
+  const current = createMemo(() => props.attachments[props.index], undefined, {
+    equals: (shown, next) =>
+      shown?.video === true &&
+      !player?.error &&
+      shown.url === next?.url &&
+      shown.name === next.name,
+  });
   const step = (by: number) => {
     const next = props.index + by;
     if (next >= 0 && next < props.attachments.length) props.onStep(next);
@@ -102,6 +111,7 @@ export function Viewer(props: {
               }
             >
               <video
+                ref={player}
                 class={styles.full}
                 src={attachment.url}
                 aria-label={attachment.name}
