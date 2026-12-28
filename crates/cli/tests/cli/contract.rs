@@ -130,7 +130,7 @@ fn errors_name_the_fix() {
 
 /// Budget: `mg --version` cold start under 10 ms. Meaningful
 /// only for release builds, so CI runs it with
-/// `cargo test --release -p mg --test contract -- --ignored`; it fails over
+/// `cargo test --release -p mg --test cli -- --ignored`; it fails over
 /// budget when `MG_ENFORCE_BUDGETS=1` and otherwise only reports.
 #[test]
 #[ignore]

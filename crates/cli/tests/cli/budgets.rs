@@ -2,7 +2,7 @@
 //! wait on: an agent's submit, its wake on feedback and its read of it, and
 //! the operator's comment, viewed mark, review and merge. Meaningful only for
 //! release builds, so CI runs them with
-//! `cargo test --release -p mg --test budgets -- --ignored`; each fails over
+//! `cargo test --release -p mg --test cli -- --ignored`; each fails over
 //! budget when `MG_ENFORCE_BUDGETS=1` and otherwise only reports.
 
 use std::io::Read;

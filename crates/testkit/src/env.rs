@@ -103,7 +103,9 @@ impl Env {
             .expect("start mg")
     }
 
-    fn command(&self, args: &[&str]) -> Command {
+    /// `mg` with `args` in this environment, not started, for a test that
+    /// changes how it starts.
+    pub fn command(&self, args: &[&str]) -> Command {
         let mut cmd = Command::new(&self.mg);
         cmd.args(args)
             .env("MERGEGATE_HOME", self.home())
