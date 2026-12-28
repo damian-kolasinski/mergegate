@@ -14,9 +14,14 @@
 # pnpm is required except for lint of named crates: without it the hub embeds
 # a stub page, which the hub's tests fail on.
 #   TEST_ARGS      passed to the test binaries, e.g. a test name filter
-# Exit codes: 0 ok, 1 a check failed, 64 usage.
+# Where Elsecall is installed, the checks wait for room on the machine, which may
+# be building other checkouts; ELSECALL=off runs them right away.
+# Exit codes: 0 ok, 1 a check failed, 64 usage, 125 no room (stderr says when
+# to try again).
 
 set -euo pipefail
+
+original_args=("$@")
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 VERBOSE="${VERBOSE:-0}"
@@ -74,6 +79,17 @@ if { [ "$ui" = 1 ] || { [ "$rust" = 1 ] && [ "$mode" != lint ]; }; } && ! comman
 fi
 # bash 3.2 (macOS) treats an empty array as unset under `set -u`.
 test_args=("--" "$@")
+
+# Elsecall sets ELSECALL_ADMISSION in what it runs, so this happens once. The
+# hold limit is short of the two minutes many callers give a command, so they
+# read why it didn't run instead of killing it. The path is absolute, since the
+# script has changed directory.
+elsecall="$(command -v elsecall || echo "$HOME/.local/bin/elsecall")"
+if [ -z "${ELSECALL_ADMISSION:-}" ] && [ -x "$elsecall" ]; then
+  exec "$elsecall" run --label "mergegate check $mode" \
+    --hold-limit 90s --when-unavailable run -- \
+    "$PWD/.claude/scripts/check.sh" ${original_args[@]+"${original_args[@]}"}
+fi
 
 output=""
 toolchain_retried=0
