@@ -44,10 +44,12 @@ esac
 packages=()
 # ui: 0 skip, 1 named (pnpm required), auto (no target named)
 ui=auto
+listener=0
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do
   if [ "$ui" = auto ]; then ui=0; fi
   if [ "$1" = ui ]; then
     ui=1
+    listener=1
     shift
     continue
   fi
@@ -56,6 +58,9 @@ while [ $# -gt 0 ] && [ "$1" != "--" ]; do
     echo "USAGE_ERROR: no crate at crates/$1"
     exit 64
   fi
+  case "$1" in
+    backend-github | cli | git | hub | lang-release) listener=1 ;;
+  esac
   packages+=(-p "$(sed -n 's/^name = "\(.*\)"$/\1/p' "$manifest" | head -1)")
   shift
 done
@@ -116,6 +121,29 @@ fail() {
   fi
   exit 1
 }
+
+# Combined runs always include the entire UI suite, even with a Rust
+# filter. Otherwise a specific target or test may need no listening port.
+if [ "$ui" = 1 ] && [ "$rust" = 1 ]; then
+  listener=1
+elif [ "${#test_args[@]}" -gt 1 ]; then
+  listener=0
+fi
+# Only an explicit denial blocks the build. Rust checks can run without Python.
+if [ "$mode" != lint ] && [ "$listener" = 1 ]; then
+  loopback="$(python3 -c '
+import socket
+try:
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+except PermissionError:
+    print("denied")
+' 2>/dev/null || true)"
+  if [ "$loopback" = denied ]; then
+    echo "SETUP_ERROR: tests cannot bind 127.0.0.1. Run with loopback access."
+    exit 1
+  fi
+fi
 
 summary=()
 # Unlike CI, no --locked: a new dependency should update Cargo.lock here, and

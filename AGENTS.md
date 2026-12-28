@@ -20,6 +20,7 @@ Before submitting, write the branch's commits to a file with `git log -p mergega
 ## Working
 
 - Run checks with `.claude/scripts/check.sh` (usage at its top), not cargo directly.
+- Tests that start a hub or a local server need to bind a loopback port. In a sandbox that blocks this, request loopback access on the first run, including for filtered tests that start a server.
 - Verify behavior with the smallest check that would catch a regression. Test business behavior without mocking internal modules; use fakes at ports for external systems. Support performance claims with a baseline and measurements.
 - Ship work with the `ship` skill: it submits through mergegate, where the hub opens the GitHub PR, and follows the `mergegate` skill's review loop until the work is merged.
 
