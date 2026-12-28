@@ -1,0 +1,52 @@
+name: Language packs
+
+# The packs change only with what builds or loads them, so they are built
+# only then. The release workflow builds and checks them again before it
+# publishes any.
+
+on:
+  pull_request:
+    paths: &paths
+      - .github/workflows/langs.yml
+      - langs/**
+      - crates/highlight/**
+      # The wasm runtime and tree-sitter that load them.
+      - Cargo.lock
+      - rust-toolchain.toml
+  push:
+    branches: [main]
+    paths: *paths
+
+concurrency:
+  group: langs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  langs:
+    # Builds every language pack in langs/packs.json, checks that mg loads
+    # and highlights with each, and keeps them for `mg lang add --from`.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # The tree-sitter CLI's wasi-sdk.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/tree-sitter
+          key: tree-sitter-${{ hashFiles('langs/packs.json') }}
+      - run: node langs/build.mjs --out langs/dist
+      - env:
+          MG_LANG_PACKS: ${{ github.workspace }}/langs/dist
+        run: cargo test --locked -p mergegate-highlight --test languages -- --ignored
+      - uses: actions/upload-artifact@v4
+        with:
+          name: language-packs
+          path: langs/dist/*.tar.gz
