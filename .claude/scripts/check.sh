@@ -29,8 +29,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 VERBOSE="${VERBOSE:-0}"
 
 # rustup's proxies pick the toolchain from rust-toolchain.toml. Homebrew's
-# rustup is keg-only, so they are often not on PATH.
-if ! command -v cargo >/dev/null; then
+# rustup is keg-only, so they are often not on PATH. Run cargo rather than look
+# for it: a version manager's shim is on PATH even with no Rust behind it.
+if ! cargo --version >/dev/null 2>&1; then
   for dir in "$HOME/.cargo/bin" /opt/homebrew/opt/rustup/bin /usr/local/opt/rustup/bin; do
     if [ -x "$dir/cargo" ]; then
       PATH="$dir:$PATH"
