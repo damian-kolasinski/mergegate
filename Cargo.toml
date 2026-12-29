@@ -36,3 +36,12 @@ all = { level = "warn", priority = -1 }
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+# A failing test needs a backtrace's functions and lines, which line tables
+# give for the workspace's crates; full debug info made target/ half as big
+# again. For a debugger, CARGO_PROFILE_DEV_DEBUG=full adds their variables.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
