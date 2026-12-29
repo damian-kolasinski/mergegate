@@ -50,11 +50,6 @@ jobs:
           cache: pnpm
           cache-dependency-path: ui/pnpm-lock.yaml
       - run: cargo test --workspace --locked
-      - name: Performance budgets
-        # Shared macOS runners are too noisy to gate on; there they only report.
-        env:
-          MG_ENFORCE_BUDGETS: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
-        run: cargo test --release --locked -p mg --test cli -- --ignored --nocapture --test-threads=1
 
   langs:
     # Builds every language pack in langs/packs.json, checks that mg loads
@@ -114,6 +109,13 @@ jobs:
         env:
           MG_ENFORCE_BUDGETS: 1
         run: pnpm e2e
+      - name: The hub and CLI budgets
+        # Here rather than in the test job, since this one has built mg in
+        # release already. Not on macOS: its shared runners are too noisy to
+        # gate on.
+        env:
+          MG_ENFORCE_BUDGETS: 1
+        run: cargo test --release --locked -p mg --test cli -- --ignored --nocapture --test-threads=1
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
