@@ -111,7 +111,43 @@ test("f16 an attach shows without a reload", async ({ page, hub }) => {
 
   hub.mg(["attach", "app#1", flow], app.dir);
   await chip.click();
-  await expect(page.getByRole("dialog")).toHaveAccessibleName("flow.webm");
+  const viewer = page.getByRole("dialog");
+  await expect(viewer).toHaveAccessibleName("flow.webm");
+
+  // A second upload refreshes the item while the first one is playing.
+  const player = viewer.locator("video");
+  await player.evaluate((video: HTMLVideoElement) => {
+    video.playbackRate = 0.5;
+  });
+  hub.mg(["attach", "app#1", screen], app.dir);
+  await expect(viewer).toContainText("1 / 2");
+  await expect(player).toHaveJSProperty("playbackRate", 0.5);
+});
+
+test("a demo that failed to load retries on the next item refresh", async ({
+  page,
+  hub,
+}) => {
+  const app = hub.project("app");
+  app.submit("parser", "Add the parser", { "p.rs": "p\n" }, [flow]);
+  const media = "**/api/attachments/*";
+  await page.route(media, (route) => route.abort());
+  await page.goto(`${hub.url}#/items/app%231`);
+  await page.getByRole("button", { name: /^Demo \(/ }).click();
+  const player = page.getByRole("dialog").locator("video");
+  await expect
+    .poll(() => player.evaluate((video: HTMLVideoElement) => !!video.error))
+    .toBe(true);
+
+  await page.unroute(media);
+  hub.mg(["attach", "app#1", screen], app.dir);
+  await expect
+    .poll(() =>
+      player.evaluate(
+        (video: HTMLVideoElement) => video.readyState >= video.HAVE_METADATA,
+      ),
+    )
+    .toBe(true);
 });
 
 test("f16 the inbox marks items with a demo", async ({ page, hub }) => {
