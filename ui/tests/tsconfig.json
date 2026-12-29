@@ -2,7 +2,8 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "tsBuildInfoFile": "../node_modules/.cache/tests.tsbuildinfo"
   },
   "include": ["**/*.ts", "../playwright.config.ts"],
   "exclude": []

@@ -11,7 +11,7 @@
     "watch": "node build.mjs --watch",
     "gen": "TS_RS_EXPORT_DIR=\"$PWD/api\" TS_RS_LARGE_INT=number cargo test --quiet -p mergegate-api --features ts export_bindings",
     "typecheck": "pnpm gen && tsc --noEmit && tsc --noEmit -p tests",
-    "lint": "eslint --max-warnings 0 .",
+    "lint": "eslint --max-warnings 0 --cache --cache-strategy content --cache-location node_modules/.cache/eslint .",
     "format": "biome format --write .",
     "format:check": "biome format .",
     "e2e": "playwright test"
