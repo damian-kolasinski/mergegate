@@ -50,7 +50,7 @@ jobs:
         # Shared macOS runners are too noisy to gate on; there they only report.
         env:
           MG_ENFORCE_BUDGETS: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
-        run: cargo test --release --locked -p mg --test contract --test budgets -- --ignored --nocapture --test-threads=1
+        run: cargo test --release --locked -p mg --test cli -- --ignored --nocapture --test-threads=1
 
   langs:
     # Builds every language pack in langs/packs.json, checks that mg loads

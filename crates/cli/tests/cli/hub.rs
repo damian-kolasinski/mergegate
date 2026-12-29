@@ -5,6 +5,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::fd::AsRawFd;
 use std::os::unix::net::UnixStream;
+use std::os::unix::process::CommandExt;
 use std::process::Command;
 use std::time::Duration;
 
@@ -187,10 +188,20 @@ fn the_hub_holds_no_descriptor_its_starter_inherited() {
     let (mut ours, theirs) = UnixStream::pair().unwrap();
     ours.set_read_timeout(Some(Duration::from_secs(10)))
         .unwrap();
-    // SAFETY: clears close-on-exec on a descriptor this test owns, so the
-    // `mg` it runs inherits it.
-    unsafe { libc::fcntl(theirs.as_raw_fd(), libc::F_SETFD, 0) };
-    env.start_hub();
+    let fd = theirs.as_raw_fd();
+    let mut start = env.command(&["--json", "hub", "start", "--port", "0"]);
+    // In that child alone: cleared here, the flag would be off for whatever
+    // other tests start meanwhile too, and those may outlive the read below.
+    // SAFETY: fcntl is async-signal-safe, and `theirs` is open until after
+    // the child ran.
+    unsafe {
+        start.pre_exec(move || match libc::fcntl(fd, libc::F_SETFD, 0) {
+            -1 => Err(std::io::Error::last_os_error()),
+            _ => Ok(()),
+        })
+    };
+    let output = start.output().unwrap();
+    assert!(output.status.success(), "{output:?}");
     drop(theirs);
     let read = ours.read(&mut [0]);
     assert!(matches!(read, Ok(0)), "still open in the hub: {read:?}");
