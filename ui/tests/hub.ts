@@ -254,12 +254,25 @@ export function git(dir: string, ...args: string[]) {
   execFileSync("git", args, { cwd: dir, env: isolated(), stdio: "ignore" });
 }
 
-/** This process's environment without the developer's git or mg settings. */
-export function isolated(): NodeJS.ProcessEnv {
+// A test submit must never register a wake in the developer's session,
+// and a test waiter needs the normal blocking and delivery behavior.
+const excluded = new Set([
+  "MG_JSON",
+  "MG_UI_DIR",
+  "CODEX_THREAD_ID",
+  "CLAUDECODE",
+  "CLAUDE_PID",
+  "CLAUDE_CODE_SESSION_ID",
+  "CLAUDE_CODE_ENTRYPOINT",
+  "T3CODE_THREAD_ID",
+  "T3CODE_CLI_PATH",
+  "T3CODE_HOME",
+]);
+
+export function isolated(source = process.env): NodeJS.ProcessEnv {
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) =>
-        !key.startsWith("GIT_") && key !== "MG_JSON" && key !== "MG_UI_DIR",
+    Object.entries(source).filter(
+      ([key]) => !key.startsWith("GIT_") && !excluded.has(key),
     ),
   );
   return {

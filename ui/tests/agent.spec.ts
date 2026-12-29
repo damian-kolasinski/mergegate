@@ -3,7 +3,25 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { expect, type Hub, test } from "./hub";
+import { expect, type Hub, isolated, test } from "./hub";
+
+test("test hubs inherit the tool path without the caller's wake or wait settings", () => {
+  const env = isolated({
+    PATH: "bin",
+    T3CODE_THREAD_ID: "thread",
+    T3CODE_CLI_PATH: "t3",
+    T3CODE_HOME: "home",
+    CODEX_THREAD_ID: "thread",
+    CLAUDECODE: "1",
+    CLAUDE_PID: "1",
+    CLAUDE_CODE_SESSION_ID: "session",
+    CLAUDE_CODE_ENTRYPOINT: "sdk-cli",
+  });
+  expect(env.PATH).toBe("bin");
+  expect(
+    Object.keys(env).filter((key) => /^(T3CODE|CODEX|CLAUDE)/.test(key)),
+  ).toEqual([]);
+});
 
 function submitChange(hub: Hub) {
   const app = hub.project("app");
