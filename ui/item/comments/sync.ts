@@ -6,8 +6,9 @@ import type { ReplyDrafts } from "./reply-drafts";
 import type { Sent } from "./sent";
 
 /**
- * Rereads the item's threads when the hub says they changed: the agent
- * replied or submitted, or the stream reconnected and may have missed it.
+ * Rereads the item's threads once the screen listens for changes, then when
+ * the hub says they changed: the agent replied or submitted, or the stream
+ * reconnected and may have missed it.
  */
 export function useSync(
   item: string,
@@ -52,5 +53,8 @@ export function useSync(
   onHubEvent("item.changed", (event) => {
     if (!event || event.item === item) refresh();
   });
+  // Nobody listened between the diff being asked for and its review showing,
+  // so a comment that came in meanwhile is in neither.
+  refresh();
   return refresh;
 }
