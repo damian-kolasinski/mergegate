@@ -12,11 +12,14 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+# Every job has a timeout a few times its usual length: without one, a step
+# that hangs holds its runner for GitHub's default of six hours.
 jobs:
   lint:
     # Rust only: without pnpm the hub embeds the stub UI, which is all clippy
     # needs.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
@@ -30,6 +33,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       # The tests drive the real UI; a stub build would fail them less clearly.
       MG_REQUIRE_UI: 1
@@ -56,6 +60,7 @@ jobs:
     # Builds every language pack in langs/packs.json, checks that mg loads
     # and highlights with each, and keeps them for `mg lang add --from`.
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - run: rustup toolchain install
@@ -79,6 +84,7 @@ jobs:
 
   ui:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: ui
@@ -101,7 +107,9 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm exec playwright install --with-deps chromium
+      # Not --with-deps: the runner image has Chrome's libraries, and the apt
+      # it runs waits forever on a mirror that stops answering.
+      - run: pnpm exec playwright install chromium
       - name: End-to-end tests and the UI budgets
         env:
           MG_ENFORCE_BUDGETS: 1
