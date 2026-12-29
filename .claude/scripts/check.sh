@@ -14,6 +14,10 @@
 #   --test NAME    build and run only this integration test target, e.g.
 #                  test testkit --test boundaries -- crate_graph
 #   ui             the UI in ui/; checked when no CRATE is named
+#                  With ui alone, TEST_ARGS go to Playwright, e.g.
+#                  test ui -- inbox.spec.ts -g "clicking". Filtered UI tests
+#                  run serially to isolate timing tests. With Rust, TEST_ARGS
+#                  only filter the Rust tests.
 # pnpm is required except for lint of named crates: without it the hub embeds
 # a stub page, which the hub's tests fail on.
 #   TEST_ARGS      passed to the test binaries, e.g. a test name filter
@@ -93,6 +97,15 @@ elif [ ${#packages[@]} -eq 0 ]; then
   rust=0
 fi
 if [ "$ui" = auto ]; then ui=1; fi
+if [ "$mode" != lint ] && [ "$rust" = 0 ]; then
+  # A second separator hides later filters and the worker limit from Playwright.
+  for arg in "$@"; do
+    if [ "$arg" = -- ]; then
+      echo "USAGE_ERROR: use a single -- before Playwright filters"
+      exit 64
+    fi
+  done
+fi
 if { [ "$ui" = 1 ] || { [ "$rust" = 1 ] && [ "$mode" != lint ]; }; } && ! command -v pnpm >/dev/null; then
   echo "SETUP_ERROR: pnpm not found; install it (mise use pnpm, or corepack enable)"
   exit 1
@@ -219,7 +232,17 @@ if [ "$mode" != lint ] && [ "$rust" = 1 ]; then
 fi
 
 if [ "$mode" != lint ] && [ "$ui" = 1 ]; then
-  ui_run UI_TEST_ERROR e2e
+  # A fresh test run can reach here without building the hub or linting the UI.
+  if [ "$mode" = test ] && [ ! -x ui/node_modules/.bin/playwright ]; then
+    ui_run UI_INSTALL_ERROR install --frozen-lockfile --prefer-offline
+  fi
+  if [ "$rust" = 0 ] && [ "$#" -gt 0 ]; then
+    # A selected budget would otherwise pull in every Chromium test as a
+    # dependency. Keep the timing tests isolated even without that ordering.
+    ui_run UI_TEST_ERROR e2e --no-deps "$@" --workers=1
+  else
+    ui_run UI_TEST_ERROR e2e
+  fi
   passed="$(sed -n -E 's/^ *([0-9]+) passed.*/\1/p' <<<"$output" | tail -1)"
   summary+=("${passed:-0} UI tests passed")
 fi
