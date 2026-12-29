@@ -3,13 +3,16 @@
 # otherwise the first failing step's diagnostics. VERBOSE=1 prints cargo's
 # full output instead.
 #
-# Usage: .claude/scripts/check.sh [all|lint|test] [CRATE...|ui] [-- TEST_ARGS...]
+# Usage: .claude/scripts/check.sh [all|lint|test] [CRATE...|ui] [--lib|--test NAME] [-- TEST_ARGS...]
 #   all (default)  lint, then tests; stops at the first failure
 #   lint           cargo fmt, clippy, then the UI's Biome, ESLint and tsc
 #   test           tests only, without formatting; the UI's are Playwright's,
 #                  which need `pnpm --dir ui exec playwright install chromium`
 #   CRATE          a directory under crates/ (core, cli, ...); limits clippy
 #                  and tests to those crates
+#   --lib          run just the named crates' library tests
+#   --test NAME    build and run only this integration test target, e.g.
+#                  test testkit --test boundaries -- crate_graph
 #   ui             the UI in ui/; checked when no CRATE is named
 # pnpm is required except for lint of named crates: without it the hub embeds
 # a stub page, which the hub's tests fail on.
@@ -42,10 +45,28 @@ case "${1:-}" in
 esac
 
 packages=()
+test_args=()
 # ui: 0 skip, 1 named (pnpm required), auto (no target named)
 ui=auto
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do
   if [ "$ui" = auto ]; then ui=0; fi
+  if [ "$1" = --lib ] || [ "$1" = --test ]; then
+    if [ "$mode" = lint ] || [ ${#packages[@]} -eq 0 ]; then
+      echo "USAGE_ERROR: use $1 after a crate in test or all mode"
+      exit 64
+    fi
+    test_args+=("$1")
+    if [ "$1" = --test ]; then
+      if [ -z "${2:-}" ] || [[ "$2" = -* ]]; then
+        echo "USAGE_ERROR: --test needs an integration test target"
+        exit 64
+      fi
+      test_args+=("$2")
+      shift
+    fi
+    shift
+    continue
+  fi
   if [ "$1" = ui ]; then
     ui=1
     shift
@@ -71,8 +92,8 @@ if { [ "$ui" = 1 ] || { [ "$rust" = 1 ] && [ "$mode" != lint ]; }; } && ! comman
   echo "SETUP_ERROR: pnpm not found; install it (mise use pnpm, or corepack enable)"
   exit 1
 fi
-# bash 3.2 (macOS) treats an empty array as unset under `set -u`.
-test_args=("--" "$@")
+# Cargo selects which targets to build before the test binaries filter names.
+test_args+=("--" "$@")
 
 output=""
 toolchain_retried=0
